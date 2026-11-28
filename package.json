@@ -2,7 +2,7 @@
   "name": "viral-telegram-mini-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Telegram mini-app game, bot, and MongoDB backend",
+  "description": "Minimal Telegram maintenance bot",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -17,7 +17,6 @@
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
-    "mongoose": "^8.9.5",
     "telegraf": "^4.16.3"
   }
 }

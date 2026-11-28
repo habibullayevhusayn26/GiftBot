@@ -2,323 +2,35 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#09111c" />
-  <title>Viral</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tez orada</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #09111c;
+      color: #fff;
+    }
+    main {
+      width: min(420px, calc(100% - 40px));
+      text-align: center;
+      padding: 32px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 24px;
+      background: rgba(255,255,255,.06);
+    }
+    a { color: #6eb8ff; text-decoration: none; }
+  </style>
 </head>
 <body>
-  <div class="loading-intro" id="loadingIntro" role="status" aria-live="polite">
-    <div class="loading-intro__bg" aria-hidden="true"><i></i><i></i><i></i></div>
-    <main class="loading-intro__content">
-      <div class="loading-intro__orb" aria-hidden="true">
-        <svg viewBox="0 0 56 56">
-          <circle class="loading-intro__track" cx="28" cy="28" r="22"></circle>
-          <circle class="loading-intro__ring" cx="28" cy="28" r="22"></circle>
-        </svg>
-      </div>
-      <h1>Viral</h1>
-      <p>Mini-ilova tayyorlanmoqda</p>
-      <div class="loading-intro__bar" aria-hidden="true"><b id="loadingProgress"></b></div>
-    </main>
-  </div>
-  <script>
-    (function () {
-      var telegram = window.Telegram && window.Telegram.WebApp;
-      if (telegram) {
-        try {
-          telegram.ready();
-          telegram.expand();
-          if (telegram.setHeaderColor) telegram.setHeaderColor('bg_color');
-        } catch (error) {
-          console.warn('Telegram loading screen setup failed:', error);
-        }
-      }
-
-      var intro = document.getElementById('loadingIntro');
-      var fill = document.getElementById('loadingProgress');
-      var progress = 0;
-      var finished = false;
-      var timer = window.setInterval(function () {
-        progress += (90 - progress) * 0.12;
-        fill.style.width = progress + '%';
-      }, 180);
-
-      window.finishLoadingIntro = function () {
-        if (finished) return Promise.resolve();
-        finished = true;
-        window.clearInterval(timer);
-        fill.style.width = '100%';
-        intro.classList.add('is-done');
-        if (telegram && telegram.HapticFeedback) {
-          try {
-            telegram.HapticFeedback.notificationOccurred('success');
-          } catch (error) {
-            console.warn('Telegram loading haptic failed:', error);
-          }
-        }
-        return new Promise(function (resolve) {
-          window.setTimeout(function () {
-            intro.remove();
-            resolve();
-          }, 480);
-        });
-      };
-    })();
-  </script>
-  <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
-
-  <main id="app">
-    <!-- BOSH SAHIFA -->
-    <section class="page active" id="page-home">
-      <header class="large-title">
-        <p class="sub" id="greeting">Salom</p>
-        <h1>Bosh sahifa</h1>
-      </header>
-
-      <div class="card hero glass">
-        <p class="label">Balansingiz</p>
-        <div class="balance"><span id="balance">0</span><small>coin</small></div>
-        <div class="level">
-          <div class="level-row"><span class="level-title"><span class="emoji-icon" id="levelBadge" data-emoji="🏅" aria-hidden="true" hidden></span><span id="levelName">1-daraja</span></span><span id="levelNext">0 / 100</span></div>
-          <div class="progress"><i id="levelBar"></i></div>
-        </div>
-        <div class="stats">
-          <div><b id="statFriends">0</b><span>Do'stlar</span></div>
-          <div><b id="statRank">#–</b><span>Reyting</span></div>
-          <div><b id="statStreak">0</b><span>Kun ketma-ket</span></div>
-        </div>
-      </div>
-
-      <div class="card promo-card glass" id="promoCard">
-        <div class="donation-heading">
-          <span class="donation-icon promo-icon"><span class="emoji-icon" data-emoji="🎁" aria-hidden="true"></span></span>
-          <div>
-            <h2>Promo-kod</h2>
-            <p>Kodni kiriting va coin mukofotini oling.</p>
-          </div>
-        </div>
-        <label class="donation-label" for="promoCode">Promo-kod</label>
-        <input id="promoCode" class="donation-input" type="text" inputmode="text" autocomplete="off" maxlength="32" placeholder="Masalan, YANGI2026" />
-        <button class="btn primary glass-btn" id="redeemPromoBtn" type="button">
-          <span class="emoji-icon" data-emoji="🎁" aria-hidden="true"></span> Kodni ishlatish
-        </button>
-      </div>
-
-      <div class="js-prize-slot"></div>
-
-      <button class="btn primary glass-btn" id="dailyBtn"><span class="emoji-icon" data-emoji="🎁" aria-hidden="true"></span> Kunlik bonusni olish</button>
-
-      <h2 class="section">Topshiriqlar</h2>
-      <div class="list glass" id="taskList"></div>
-    </section>
-
-    <!-- DO'STLAR -->
-    <section class="page" id="page-friends">
-      <header class="large-title">
-        <p class="sub">Birga o'sing</p>
-        <h1>Do'stlar</h1>
-      </header>
-
-      <div class="card invite glass">
-        <div class="invite-icon"><span class="emoji-icon" data-emoji="🚀" aria-hidden="true"></span></div>
-        <h3>Do'st taklif qiling,<br>coin yutib oling</h3>
-        <p>Har bir do'stingiz uchun <b>+<span id="refReward">50</span> coin</b>, do'stingizga esa <b>+<span id="refBonus">25</span> coin</b> sovg'a.</p>
-        <div class="link-box" id="linkBox"><span id="refLink">…</span></div>
-        <div class="row">
-          <button class="btn primary" id="shareBtn">Ulashish</button>
-          <button class="btn tinted" id="copyBtn">Nusxa olish</button>
-        </div>
-      </div>
-
-      <div class="card referral-milestone glass" id="referralGiftProgress">
-        <div class="milestone-heading">
-          <span class="milestone-icon"><span class="emoji-icon" data-emoji="🎁" aria-hidden="true"></span></span>
-          <div>
-            <h3>Har 10 ta taklifda gift!</h3>
-            <p id="referralGiftDescription">Do‘stlaringiz tasdiqlangach, gift yutib oling.</p>
-          </div>
-        </div>
-        <div class="milestone-progress-copy">
-          <span id="referralGiftCount">0 / 10 ta tasdiqlangan do‘st</span>
-          <span id="referralGiftRemaining">Yana 10 ta qoldi</span>
-        </div>
-        <div class="milestone-progress" role="progressbar" aria-label="Gift uchun referral progressi" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
-          <i id="referralGiftBar"></i>
-        </div>
-      </div>
-
-      <h2 class="section">Taklif qilganlar <span class="count" id="invCount">0</span></h2>
-      <div class="list glass" id="friendList"></div>
-    </section>
-
-    <!-- REYTING -->
-    <section class="page" id="page-top">
-      <header class="large-title">
-        <p class="sub">Eng faollar</p>
-        <h1>Reyting</h1>
-      </header>
-
-      <div class="js-prize-slot" style="margin-bottom:18px"></div>
-
-      <div class="segmented glass" id="seg">
-        <i class="thumb"></i>
-        <button class="on" data-p="week">Hafta</button>
-        <button data-p="all">Hammasi</button>
-      </div>
-
-      <div class="podium" id="podium"></div>
-      <div class="list glass" id="topList"></div>
-
-      <h2 class="section">Top donaterlar</h2>
-      <div class="list glass" id="topDonors" aria-live="polite">
-        <div class="empty">Donaterlar ro‘yxati yuklanmoqda…</div>
-      </div>
-    </section>
-
-    <!-- PROFIL -->
-    <section class="page" id="page-me">
-      <header class="large-title">
-        <p class="sub">Hisob</p>
-        <h1>Profil</h1>
-      </header>
-
-      <div class="card profile glass">
-        <div class="avatar big" id="meAvatar">A</div>
-        <h3 id="meName">Foydalanuvchi</h3>
-        <p id="meUser">@username</p>
-      </div>
-
-      <div class="card donation glass">
-        <div class="donation-heading">
-          <span class="donation-icon"><span class="emoji-icon" data-emoji="⭐" aria-hidden="true"></span></span>
-          <div>
-            <h2>Botni qo‘llab-quvvatlang</h2>
-            <p>Istalgan miqdorda Telegram Stars donat qiling.</p>
-          </div>
-        </div>
-        <label class="donation-label" for="donationAmount">Donat miqdori (Stars)</label>
-        <input id="donationAmount" class="donation-input" type="number" inputmode="numeric" min="1" max="10000000" step="1" value="10" />
-        <label class="donation-label" for="donationMessage">Donat uchun xabar</label>
-        <textarea id="donationMessage" class="donation-input donation-message" maxlength="500" rows="3" placeholder="Botga qo‘llab-quvvatlovchi xabaringizni yozing…" required></textarea>
-        <small class="donation-hint">Xabar va Telegram profilingiz ma’lumotlari adminga yuboriladi.</small>
-        <button class="btn primary glass-btn" id="donateBtn">
-          <span class="emoji-icon" data-emoji="⭐" aria-hidden="true"></span> Donat qilish
-        </button>
-      </div>
-
-      <h2 class="section">Sozlamalar</h2>
-      <div class="list glass">
-        <div class="item">
-          <span class="ico" style="--c:#ff9f0a"><span class="emoji-icon" data-emoji="📳" aria-hidden="true"></span></span>
-          <div class="txt"><b id="hapticSettingTitle">Titrash (haptika)</b></div>
-          <label class="switch"><input type="checkbox" id="hapticToggle" checked /><i></i></label>
-        </div>
-        <div class="item settings-detail">
-          <div class="settings-detail__title" id="placesSettingTitle">Titrash ishlatiladigan joylar</div>
-          <div class="vibration-grid">
-            <label><input type="checkbox" id="hapticButtons" checked /> Tugmalar</label>
-            <label><input type="checkbox" id="hapticSuccess" checked /> Muvaffaqiyat</label>
-            <label><input type="checkbox" id="hapticAlerts" checked /> Eslatma va bonus</label>
-          </div>
-        </div>
-        <div class="item settings-row">
-          <span class="ico" style="--c:#bf5af2">Aa</span>
-          <div class="txt"><b id="fontSettingTitle">Shrift turi</b><small id="fontName">Tizim</small></div>
-          <select class="settings-select" id="fontSelect" aria-label="Shrift turi">
-            <option value="system">Tizim</option>
-            <option value="rounded">Rounded</option>
-            <option value="modern">Modern</option>
-            <option value="classic">Classic</option>
-            <option value="mono">Monospace</option>
-          </select>
-        </div>
-        <div class="item">
-          <span class="ico" style="--c:#ffd60a">☀</span>
-          <div class="txt"><b id="themeSettingTitle">Kunduzgi rejim</b><small id="themeSettingHint">Yorqin interfeys</small></div>
-          <label class="switch"><input type="checkbox" id="themeToggle" /><i></i></label>
-        </div>
-        <div class="item settings-detail">
-          <div class="settings-detail__title" id="languageSettingTitle">Til</div>
-          <div class="language-grid" id="languageSelect" role="radiogroup" aria-label="Til">
-            <button type="button" data-lang="uz" class="on" role="radio" aria-checked="true">O‘zbek</button>
-            <button type="button" data-lang="ru" role="radio" aria-checked="false">Русский</button>
-            <button type="button" data-lang="en" role="radio" aria-checked="false">English</button>
-          </div>
-        </div>
-        <div class="item" id="rulesBtn">
-          <span class="ico" style="--c:#0a84ff"><span class="emoji-icon" data-emoji="📖" aria-hidden="true"></span></span>
-          <div class="txt"><b>Qoidalar</b></div>
-          <span class="chev">›</span>
-        </div>
-        <div class="item" id="supportBtn">
-          <span class="ico" style="--c:#30d158"><span class="emoji-icon" data-emoji="💬" aria-hidden="true"></span></span>
-          <div class="txt"><b>Yordam</b></div>
-          <span class="chev">›</span>
-        </div>
-      </div>
-      <p class="foot">Versiya 1.0 · Liquid Glass</p>
-    </section>
-
-    <!-- QOIDALAR -->
-    <section class="page" id="page-rules">
-      <header class="large-title rules-title">
-        <button class="rules-back" id="rulesBack" type="button" aria-label="Profilga qaytish">‹ Profil</button>
-        <p class="sub">Ma’lumot</p>
-        <h1>FAQ va qoidalar</h1>
-      </header>
-      <div class="card rules-card glass" aria-live="polite">
-        <pre id="rulesContent">Qoidalar yuklanmoqda…</pre>
-        <button class="btn tinted rules-retry" id="rulesRetry" type="button" hidden>Qayta yuklash</button>
-      </div>
-    </section>
+  <main>
+    <h1>👋 Salom!</h1>
+    <p><b>Tez orada qayta ishga tushamiz.</b></p>
+    <p>Murojaat uchun: <a href="https://t.me/hozop">@hozop</a></p>
   </main>
-
-  <!-- Suzuvchi shisha tab-bar -->
-  <nav class="tabbar glass" id="tabbar">
-    <i class="tab-thumb"></i>
-    <button data-t="home" class="on">
-      <svg viewBox="0 0 24 24"><path d="M3 11l9-7.5L21 11v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H4.5A1.5 1.5 0 0 1 3 19.5z"/></svg><span>Bosh</span>
-    </button>
-    <button data-t="friends">
-      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.6"/><path d="M17 14.4c2.6.1 4.2 1.6 4.5 4.6"/></svg><span>Do'stlar</span>
-    </button>
-    <button data-t="top">
-      <svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v4M8.5 20h7"/></svg><span>Reyting</span>
-    </button>
-    <button data-t="me">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c.6-4 3.6-6 8-6s7.4 2 8 6"/></svg><span>Profil</span>
-    </button>
-  </nav>
-
-  <div class="profile-sheet" id="profileSheet" hidden aria-hidden="true">
-    <button class="profile-sheet__backdrop" id="profileSheetBackdrop" type="button" aria-label="Profil oynasini yopish"></button>
-    <section class="profile-sheet__panel" role="dialog" aria-modal="true" aria-label="Foydalanuvchi profili" tabindex="-1">
-      <div class="profile-sheet__handle" aria-hidden="true"></div>
-      <button class="profile-sheet__close" id="profileSheetClose" type="button" aria-label="Yopish">×</button>
-      <div class="profile-sheet__content" id="profileSheetContent" aria-live="polite">
-        <div class="empty">Profil yuklanmoqda…</div>
-      </div>
-    </section>
-  </div>
-
-  <!-- Captcha: birinchi ochilganda -->
-  <div class="captcha" id="captcha" hidden>
-    <div class="cap-card glass">
-      <div class="cap-ico"><span class="emoji-icon" data-emoji="🛡️" aria-hidden="true"></span></div>
-      <h2>Haqiqiy odammisiz?</h2>
-      <p id="capRef" class="cap-ref" hidden>Do'stingiz sizni taklif qildi. Tasdiqlang, ikkalangiz ham mukofot olasiz.</p>
-      <p class="cap-q" id="capQ">…</p>
-      <div class="cap-target" id="capTarget">…</div>
-      <div class="cap-grid" id="capGrid"></div>
-      <div class="cap-dots" id="capDots"></div>
-      <small id="capMsg"></small>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
-  <script src="app.js"></script>
 </body>
 </html>
