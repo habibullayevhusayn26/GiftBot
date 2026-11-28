@@ -1,36 +1,244 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tez orada</title>
-  <style>
-    :root { color-scheme: dark; }
-    body {
-      min-height: 100vh;
-      margin: 0;
-      display: grid;
-      place-items: center;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: #09111c;
-      color: #fff;
-    }
-    main {
-      width: min(420px, calc(100% - 40px));
-      text-align: center;
-      padding: 32px;
-      border: 1px solid rgba(255,255,255,.12);
-      border-radius: 24px;
-      background: rgba(255,255,255,.06);
-    }
-    a { color: #6eb8ff; text-decoration: none; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1020" />
+<title>Tez orada</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  body {
+    height: 100dvh;
+    position: relative;
+    display: grid;
+    place-items: center;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+    background: #0b1020;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Markazdan bir tekisda aylanuvchi gift halqalari */
+  .wall {
+    position: fixed; left: 50%; top: 50%;
+    width: 0; height: 0;
+    pointer-events: none;
+    will-change: transform;
+    animation: spin var(--dur) linear infinite;
+  }
+  .slot {
+    position: absolute;
+    width: var(--s); height: var(--s);
+    margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(var(--a) * -1));
+  }
+  .gift {
+    width: 100%; height: 100%;
+    border-radius: 26%;
+    overflow: hidden;
+    background: linear-gradient(145deg, #232a4a, #121731);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 14px rgba(0,0,0,.3);
+    animation: unspin var(--dur) linear infinite;
+  }
+  .gift img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
+  .gift img.ok { opacity: 1; }
+
+  /* Gift'lar to'g'ri turishi uchun halqaning aylanishiga teskari buriladi */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes unspin { to { transform: rotate(-360deg); } }
+
+  .shade {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 50%, rgba(8,12,30,.05), rgba(8,12,30,.55));
+  }
+
+  .panel {
+    --mx: 50%; --my: 0%;
+    position: relative;
+    z-index: 1;
+    width: min(380px, calc(100% - 40px));
+    padding: 30px 24px 24px;
+    border-radius: 38px;
+    text-align: center;
+    background: linear-gradient(150deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 60%, rgba(255,255,255,.12));
+    backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
+    -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.65),
+      inset 0 -1px 0 rgba(255,255,255,.12),
+      inset 1px 0 0 rgba(255,255,255,.2),
+      inset -1px 0 0 rgba(255,255,255,.1),
+      0 28px 70px rgba(2, 6, 24, .5);
+    animation: in .8s cubic-bezier(.2, .9, .25, 1) both;
+    overflow: hidden;
+  }
+  .panel::before {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(260px circle at var(--mx) var(--my), rgba(255,255,255,.28), transparent 65%);
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+  @keyframes in {
+    from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(10px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+
+  p {
+    font-size: clamp(19px, 5vw, 22px);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+    text-shadow: 0 1px 12px rgba(0,0,0,.35);
+  }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    margin-top: 22px;
+    padding: 15px 22px;
+    border-radius: 999px;
+    font-size: 16px; font-weight: 600; letter-spacing: -.01em;
+    color: #fff; text-decoration: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.10));
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.65),
+      inset 0 -1px 0 rgba(255,255,255,.12),
+      0 8px 22px rgba(2, 6, 24, .3);
+    transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), background .25s;
+  }
+  .btn svg { width: 19px; height: 19px; }
+  .btn:hover { background: linear-gradient(180deg, rgba(255,255,255,.44), rgba(255,255,255,.16)); transform: scale(1.03); }
+  .btn:active { transform: scale(.96); }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .panel { background: rgba(30, 40, 80, .8); }
+  }
+  @media (prefers-reduced-motion: reduce) { .wall, .gift { animation: none !important; } }
+</style>
 </head>
 <body>
-  <main>
-    <h1>👋 Salom!</h1>
-    <p><b>Tez orada qayta ishga tushamiz.</b></p>
-    <p>Murojaat uchun: <a href="https://t.me/hozop">@hozop</a></p>
+  <div class="wall" id="wall" aria-hidden="true"></div>
+  <div class="shade" aria-hidden="true"></div>
+
+  <main class="panel" id="panel">
+    <p>Tez orada qayta ishga tushamiz.</p>
+    <a class="btn" href="https://t.me/hozop" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.5c-.2 1-.9 1.3-1.7.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.6 13.2 1.9 11.7c-1-.3-1-1 .2-1.5L20.4 3.2c.9-.3 1.7.2 1.5 1.1Z"/></svg>
+      @hozop
+    </a>
   </main>
+
+  <script>
+    // Fragment NFT gift'lari. Rasm manzili: https://nft.fragment.com/gift/{slug}-{id}.medium.jpg
+    var CDN = 'https://nft.fragment.com/gift/';
+    var THUMB = 'https://fragment.com/file/gifts/';
+    var GIFTS = [
+      "Plush Pepe", "Durov's Cap", "Heart Locket", "Precious Peach", "Heroic Helmet",
+      "Diamond Ring", "Mini Oscar", "Perfume Bottle", "Scared Cat", "Magic Potion",
+      "Swiss Watch", "Top Hat", "Electric Skull", "Eternal Rose", "Genie Lamp",
+      "Toy Bear", "Love Potion", "Loot Bag", "Light Sword", "Bunny Muffin",
+      "Signet Ring", "Astral Shard", "Kissed Frog", "Hex Pot", "Evil Eye",
+      "Sharp Tongue", "Trapped Heart", "Skull Flower", "Spy Agaric", "Homemade Cake",
+      "Lunar Snake", "Jester Hat", "Witch Hat", "Cookie Heart", "Voodoo Doll",
+      "Mad Pumpkin", "Hypno Lollipop", "B-Day Candle", "Flying Broom", "Crystal Ball",
+      "Ginger Cookie", "Lol Pop", "Ion Gem", "Star Notepad", "Record Player",
+      "Snow Globe", "Neko Helmet", "Jack-in-the-Box", "Bonded Ring", "Nail Bracelet"
+    ].map(function (name) {
+      return { name: name, slug: name.toLowerCase().replace(/[^a-z0-9]/g, '') };
+    });
+
+    // Rasm yuklanmasa: boshqa format -> 1-raqamli NFT -> kolleksiya rasmi
+    function sources(slug, id) {
+      return [
+        CDN + slug + '-' + id + '.medium.jpg',
+        CDN + slug + '-' + id + '.webp',
+        CDN + slug + '-1.medium.jpg',
+        THUMB + slug + '/thumb.webp'
+      ];
+    }
+
+    function loadImage(slug, id) {
+      var list = sources(slug, id), n = 0;
+      var img = new Image();
+      img.alt = ''; img.draggable = false; img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = function () { img.classList.add('ok'); };
+      img.onerror = function () { n++; if (n < list.length) img.src = list[n]; else img.remove(); };
+      img.src = list[0];
+      return img;
+    }
+
+    var wall = document.getElementById('wall');
+
+    function build() {
+      var w = innerWidth, h = innerHeight;
+      var s = Math.round(Math.max(40, Math.min(68, Math.min(w, h) * .088)));
+      var step = Math.round(s * 1.2);
+      var maxR = Math.hypot(w, h) / 2 + s;
+      var rings = Math.ceil(maxR / step);
+      var count = 0;
+
+      wall.style.setProperty('--s', s + 'px');
+      wall.style.setProperty('--dur', '160s');
+      wall.innerHTML = '';
+
+      for (var k = 0; k <= rings; k++) {
+        var r = k * step;
+        var n = k === 0 ? 1 : Math.floor(2 * Math.PI * r / step);
+        var offset = (k % 2) * (360 / n / 2);
+
+        for (var i = 0; i < n; i++) {
+          var gi = (count * 7) % GIFTS.length;
+          var g = GIFTS[gi];
+          var id = 1 + ((gi * 97 + (k % 2) * 131 + 11) % 300);
+          var slot = document.createElement('div');
+          slot.className = 'slot';
+          slot.style.setProperty('--a', (offset + i * 360 / n).toFixed(3) + 'deg');
+          slot.style.setProperty('--r', r + 'px');
+
+          var el = document.createElement('div');
+          el.className = 'gift';
+          el.title = g.name;
+          el.appendChild(loadImage(g.slug, id));
+          slot.appendChild(el);
+          wall.appendChild(slot);
+          count++;
+        }
+      }
+    }
+
+    build();
+    var t, lastW = innerWidth, lastH = innerHeight;
+    addEventListener('resize', function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        if (Math.abs(innerWidth - lastW) > 40 || Math.abs(innerHeight - lastH) > 120) {
+          lastW = innerWidth; lastH = innerHeight; build();
+        }
+      }, 250);
+    });
+
+    var panel = document.getElementById('panel');
+    addEventListener('pointermove', function (e) {
+      var r = panel.getBoundingClientRect();
+      panel.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+      panel.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+    }, { passive: true });
+  </script>
 </body>
 </html>
