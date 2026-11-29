@@ -1,5 +1,5 @@
 const { Telegraf, Markup } = require('telegraf');
-const { TelegramClient } = require('teleproto');
+const { Api, TelegramClient } = require('teleproto');
 const { StringSession } = require('teleproto/sessions');
 const { isValidCron, normalizeChatId } = require('./utils');
 
@@ -160,14 +160,15 @@ function createBot({ store, loginService }) {
 
     if (state.step === 'code') {
       try {
-        await state.client.signIn({
+        await state.client.invoke(new Api.auth.SignIn({
           phoneNumber: state.phone,
           phoneCodeHash: state.codeHash,
           phoneCode: text,
-        });
+        }));
         await saveSession(ctx, state.client);
       } catch (error) {
-        if (error?.className === 'SessionPasswordNeededError') {
+        if (error?.errorMessage === 'SESSION_PASSWORD_NEEDED'
+          || error?.className === 'SessionPasswordNeededError') {
           state.step = 'password';
           loginStates.set(ctx.from.id, state);
           await ctx.reply('2FA parolingizni yuboring.');
@@ -181,7 +182,15 @@ function createBot({ store, loginService }) {
 
     if (state.step === 'password') {
       try {
-        await state.client.checkPassword(text);
+        await state.client.signInWithPassword(
+          { apiId: Number(process.env.TELEGRAM_API_ID), apiHash: process.env.TELEGRAM_API_HASH },
+          {
+            password: async () => text,
+            onError: async (error) => {
+              throw error;
+            },
+          },
+        );
         await saveSession(ctx, state.client);
       } catch (error) {
         await ctx.reply(`2FA paroli noto‘g‘ri: ${error.message}`);

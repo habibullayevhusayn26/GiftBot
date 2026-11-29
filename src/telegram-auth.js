@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { TelegramClient } = require('teleproto');
+const { Api, TelegramClient } = require('teleproto');
 const { StringSession } = require('teleproto/sessions');
 
 function validateTelegramInitData(initData, botToken) {
@@ -70,14 +70,15 @@ class TelegramLoginService {
     if (!/^\d{5,6}$/.test(code)) throw new Error('Kod noto‘g‘ri');
 
     try {
-      await state.client.signIn({
+      await state.client.invoke(new Api.auth.SignIn({
         phoneNumber: state.phone,
         phoneCodeHash: state.codeHash,
         phoneCode: code,
-      });
+      }));
       await this.saveSession(userId, state.client);
     } catch (error) {
-      if (error?.className === 'SessionPasswordNeededError') {
+      if (error?.errorMessage === 'SESSION_PASSWORD_NEEDED'
+        || error?.className === 'SessionPasswordNeededError') {
         state.step = 'password';
         return { passwordRequired: true };
       }
@@ -88,7 +89,15 @@ class TelegramLoginService {
   async verifyPassword(userId, password) {
     const state = this.states.get(String(userId));
     if (!state || state.step !== 'password') throw new Error('Avval tasdiqlash kodini kiriting');
-    await state.client.checkPassword(password);
+    await state.client.signInWithPassword(
+      { apiId: Number(process.env.TELEGRAM_API_ID), apiHash: process.env.TELEGRAM_API_HASH },
+      {
+        password: async () => password,
+        onError: async (error) => {
+          throw error;
+        },
+      },
+    );
     await this.saveSession(userId, state.client);
   }
 
