@@ -28,7 +28,7 @@ async function main() {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", 'https://telegram.org'],
+          scriptSrc: ["'self'", "'unsafe-inline'", 'https://telegram.org'],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
           connectSrc: ["'self'"],
