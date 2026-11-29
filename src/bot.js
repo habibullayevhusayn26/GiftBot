@@ -12,6 +12,7 @@ function createBot({ store, loginService }) {
   const bot = new Telegraf(process.env.API_TOKEN);
   const loginStates = new Map();
   let scheduler = null;
+  const appUrl = `${process.env.APP_URL.replace(/\/+$/, '')}/miniapp`;
 
   function setScheduler(value) {
     scheduler = value;
@@ -43,7 +44,6 @@ function createBot({ store, loginService }) {
   }
 
   bot.start(async (ctx) => {
-    const appUrl = `${process.env.APP_URL}/miniapp`;
     await ctx.reply(
       '⚽ <b>Futbol post bot</b>\n\nAkkauntni Mini App orqali ulashing:',
       {
@@ -56,7 +56,6 @@ function createBot({ store, loginService }) {
   });
   bot.command('login', async (ctx) => {
     if (!adminOnly(ctx.from.id)) return ctx.reply('Bu botda foydalanish uchun ruxsat yo‘q.');
-    const appUrl = `${process.env.APP_URL}/miniapp`;
     await ctx.reply('Akkauntni Mini App ichida ulang:', Markup.inlineKeyboard([
       [Markup.button.webApp('Akkauntni ulash', appUrl)],
     ]));

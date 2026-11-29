@@ -10,10 +10,13 @@ const { createScheduler } = require('./src/scheduler');
 const { TelegramLoginService, validateTelegramInitData } = require('./src/telegram-auth');
 
 async function main() {
-  for (const name of ['API_TOKEN', 'TELEGRAM_API_ID', 'TELEGRAM_API_HASH', 'MONGODB_URI']) {
+  for (const name of ['APP_URL', 'API_TOKEN', 'TELEGRAM_API_ID', 'TELEGRAM_API_HASH', 'MONGODB_URI']) {
     if (!process.env[name]) {
       throw new Error(`${name} is required`);
     }
+  }
+  if (!/^https:\/\/[^/]+/i.test(process.env.APP_URL)) {
+    throw new Error('APP_URL must be a public HTTPS URL');
   }
 
   const app = express();
