@@ -55,8 +55,13 @@ class Scheduler {
       await client.connect();
       const articles = await fetchLatest(10);
       let sentCount = 0;
+      let publishedCount = 0;
+      let topicMissCount = 0;
       for (const article of articles) {
-        if (await this.store.wasPublished(userId, article.link)) continue;
+        if (await this.store.wasPublished(userId, article.link)) {
+          publishedCount++;
+          continue;
+        }
 
         let sent = false;
         for (const chatId of user.selectedChats) {
@@ -64,10 +69,16 @@ class Scheduler {
           const title = article.title.toLocaleLowerCase();
           if (topic === 'barcelona'
             && !title.includes('barcelona')
-            && !title.includes('barselona')) continue;
+            && !title.includes('barselona')) {
+            topicMissCount++;
+            continue;
+          }
           if (topic === 'realmadrid'
             && !title.includes('real madrid')
-            && !title.includes('realmadrid')) continue;
+            && !title.includes('realmadrid')) {
+            topicMissCount++;
+            continue;
+          }
           let media = null;
           if (article.image) {
             try {
@@ -91,7 +102,18 @@ class Scheduler {
           break;
         }
       }
-      if (!sentCount) return { ok: true, sentCount: 0, reason: 'Yangi mos yangilik topilmadi' };
+      if (!sentCount) {
+        if (!articles.length) {
+          return { ok: true, sentCount: 0, reason: 'RSS manbalardan yangilik olinmadi' };
+        }
+        if (publishedCount === articles.length) {
+          return { ok: true, sentCount: 0, reason: 'Barcha olingan yangiliklar oldin yuborilgan' };
+        }
+        if (topicMissCount) {
+          return { ok: true, sentCount: 0, reason: 'Yangi yangilik bor, lekin tanlangan klub filteriga mos emas' };
+        }
+        return { ok: true, sentCount: 0, reason: 'Yangi mos yangilik topilmadi' };
+      }
       return { ok: true, sentCount };
     } catch (error) {
       console.error(`Scheduled post failed for ${userId}:`, error.message);
