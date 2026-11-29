@@ -1,0 +1,91 @@
+const cron = require('node-cron');
+const { TelegramClient } = require('teleproto');
+const { StringSession } = require('teleproto/sessions');
+const { fetchLatest, formatArticle } = require('./news');
+
+class Scheduler {
+  constructor(store) {
+    this.store = store;
+    this.tasks = new Map();
+  }
+
+  async start() {
+    const users = await this.store.users().find({}).toArray();
+    for (const user of users) {
+      if (user.schedule && user.session) this.add(user.userId, user.schedule);
+    }
+  }
+
+  add(userId, expression) {
+    this.remove(userId);
+    if (!cron.validate(expression)) return false;
+    const task = cron.schedule(expression, () => this.runUser(userId), {
+      timezone: 'Asia/Tashkent',
+    });
+    this.tasks.set(Number(userId), task);
+    return true;
+  }
+
+  remove(userId) {
+    const task = this.tasks.get(Number(userId));
+    if (task) task.stop();
+    this.tasks.delete(Number(userId));
+  }
+
+  stop() {
+    for (const task of this.tasks.values()) task.stop();
+    this.tasks.clear();
+  }
+
+  async runUser(userId) {
+    const user = await this.store.getUser(userId);
+    if (!user?.session || !user.selectedChats?.length) return;
+
+    const session = user.session;
+
+    const client = new TelegramClient(
+      new StringSession(session),
+      Number(process.env.TELEGRAM_API_ID),
+      process.env.TELEGRAM_API_HASH,
+      { connectionRetries: 5 },
+    );
+
+    try {
+      await client.connect();
+      const articles = await fetchLatest(10);
+      for (const article of articles) {
+        if (await this.store.wasPublished(userId, article.link)) continue;
+
+        for (const chatId of user.selectedChats) {
+          let media = null;
+          if (article.image) {
+            try {
+              const response = await fetch(article.image);
+              if (response.ok) media = Buffer.from(await response.arrayBuffer());
+            } catch (error) {
+              console.warn(`Image download failed: ${error.message}`);
+            }
+          }
+          await client.sendMessage(chatId, {
+            message: formatArticle(article),
+            parseMode: 'html',
+            file: media || undefined,
+            linkPreview: true,
+          });
+        }
+        await this.store.markPublished(userId, article.link);
+        break;
+      }
+    } catch (error) {
+      console.error(`Scheduled post failed for ${userId}:`, error.message);
+    } finally {
+      await client.disconnect();
+    }
+  }
+}
+
+function createScheduler({ store }) {
+  return new Scheduler(store);
+}
+
+module.exports = { createScheduler, Scheduler };

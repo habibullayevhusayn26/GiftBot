@@ -3,66 +3,173 @@ require('dotenv').config();
 const path = require('node:path');
 const express = require('express');
 const helmet = require('helmet');
-const { Telegraf } = require('telegraf');
 
-const START_TEXT =
-  '<tg-emoji emoji-id="5972185031911677527">👋</tg-emoji> <b>Salom!</b>\n\n' +
-  '<tg-emoji emoji-id="5974341895768251637">⏳</tg-emoji> <b>Tez orada qayta ishga tushamiz.</b>\n\n' +
-  'Murojaat uchun: <a href="https://t.me/hozop">@hozop</a>';
-
-function createApplication(options = {}) {
-  const app = options.app || express();
-  const bot = options.bot || (process.env.API_TOKEN ? new Telegraf(process.env.API_TOKEN) : null);
-
-  app.use(helmet({
-    contentSecurityPolicy: false,
-  }));
-  app.use(express.json({ limit: '64kb' }));
-
-  app.get('/cron', (_req, res) => res.type('text/plain').send('OK'));
-  app.get('/api/health', (_req, res) => res.status(200).json({ ok: true }));
-  app.get('/', (_req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-  });
-
-  if (bot) {
-    bot.start(async (ctx) => {
-      await ctx.reply(START_TEXT, { parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
-    });
-
-    bot.catch((error) => {
-      console.error('Telegram bot error:', error);
-    });
-  }
-
-  return { app, bot };
-}
+const { createBot } = require('./src/bot');
+const { MongoStore } = require('./src/store');
+const { createScheduler } = require('./src/scheduler');
+const { TelegramLoginService, validateTelegramInitData } = require('./src/telegram-auth');
 
 async function main() {
-  if (!process.env.API_TOKEN) {
-    throw new Error('API_TOKEN is required');
+  for (const name of ['API_TOKEN', 'TELEGRAM_API_ID', 'TELEGRAM_API_HASH', 'MONGODB_URI']) {
+    if (!process.env[name]) {
+      throw new Error(`${name} is required`);
+    }
   }
 
-  const { app, bot } = createApplication();
+  const app = express();
+
+  // CSP butunlay o'chirilmasin — mini app telegram-web-app.js ni
+  // https://telegram.org dan yuklaydi, shuni ruxsat etamiz.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", 'https://telegram.org'],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          connectSrc: ["'self'"],
+          imgSrc: ["'self'", 'data:'],
+        },
+      },
+    }),
+  );
+  app.use(express.json({ limit: '64kb' }));
+
+  // express.json() noto'g'ri JSON kelganda next(err) chaqiradi —
+  // buni ushlab, HTML o'rniga JSON javob qaytaramiz.
+  app.use((err, _req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ ok: false, error: 'Notoʻgʻri JSON' });
+    }
+    next(err);
+  });
+
+  app.use('/miniapp', express.static(path.join(__dirname, 'public'), { index: 'index.html' }));
+  app.get('/', (_req, res) => res.type('text/plain').send('Football UserBot is running'));
+  app.get('/api/health', (_req, res) => res.status(200).json({ ok: true, time: new Date().toISOString() }));
+
+  const store = await MongoStore.create(process.env.MONGODB_URI);
+  const scheduler = createScheduler({ store });
+  const loginService = new TelegramLoginService(store);
+  const { bot, setScheduler } = createBot({ store, loginService });
+  setScheduler(scheduler);
+
+  function requireTelegramUser(req, res, next) {
+    const initData = req.get('X-Telegram-Init-Data');
+    if (!initData) {
+      return res.status(401).json({ ok: false, error: 'Telegram tasdiqlanishi kerak' });
+    }
+    const user = validateTelegramInitData(initData, process.env.API_TOKEN);
+    if (!user) {
+      return res.status(401).json({ ok: false, error: 'Telegram tasdiqlanishi kerak' });
+    }
+    req.telegramUser = user;
+    next();
+  }
+
+  // Har bir /api/* route uchun bir xil try/catch takrorlanmasligi uchun
+  // umumiy wrapper — xatolik logga yoziladi, javob formati bir xil boʻladi.
+  const asyncRoute = (handler) => (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch((error) => {
+      console.error(error);
+      res.status(400).json({ ok: false, error: error.message || 'Xatolik yuz berdi' });
+    });
+  };
+
+  app.post(
+    '/api/send-code',
+    requireTelegramUser,
+    asyncRoute(async (req, res) => {
+      const { phone } = req.body || {};
+      if (!phone || typeof phone !== 'string') {
+        return res.status(400).json({ ok: false, error: 'Telefon raqam notoʻgʻri' });
+      }
+      await loginService.sendCode(req.telegramUser.id, phone);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/verify-code',
+    requireTelegramUser,
+    asyncRoute(async (req, res) => {
+      const { code } = req.body || {};
+      if (!code || typeof code !== 'string') {
+        return res.status(400).json({ ok: false, error: 'Kod notoʻgʻri' });
+      }
+      const result = await loginService.verifyCode(req.telegramUser.id, code);
+      res.json({ ok: true, ...result });
+    }),
+  );
+
+  app.post(
+    '/api/verify-password',
+    requireTelegramUser,
+    asyncRoute(async (req, res) => {
+      const { password } = req.body || {};
+      if (!password || typeof password !== 'string') {
+        return res.status(400).json({ ok: false, error: 'Parol notoʻgʻri' });
+      }
+      await loginService.verifyPassword(req.telegramUser.id, password);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/logout',
+    requireTelegramUser,
+    asyncRoute(async (req, res) => {
+      await loginService.cancel(req.telegramUser.id);
+      await store.deleteUser(req.telegramUser.id);
+      res.json({ ok: true });
+    }),
+  );
+
+  // Tushmagan /api/* yoʻllar uchun aniq JSON 404 (Express default HTML sahifasi oʻrniga)
+  app.use('/api', (_req, res) => res.status(404).json({ ok: false, error: 'Topilmadi' }));
+
+  // Umumiy fallback error handler (yuqoridagilar ushlamagan xatoliklar uchun)
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, _req, res, _next) => {
+    console.error(err);
+    res.status(500).json({ ok: false, error: 'Server xatoligi' });
+  });
+
   const port = Number(process.env.PORT || 3000);
-
-  await bot.telegram.setMyCommands([{ command: 'start', description: 'Boshlash' }]);
-
   const server = app.listen(port, () => {
     console.log(`Server listening on port ${port}`);
   });
 
-  const shutdown = async () => {
-    server.close();
-    bot.stop('shutdown');
+  await bot.telegram.setMyCommands([
+    { command: 'start', description: 'Bosh menyu' },
+    { command: 'login', description: 'Telegram akkauntni ulash' },
+    { command: 'logout', description: 'Akkauntni uzish' },
+  ]);
+  await bot.launch({ dropPendingUpdates: true });
+  await scheduler.start();
+
+  // SIGINT/SIGTERM ikkalasi ketma-ket kelsa ham shutdown faqat bir marta ishlasin
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Shutting down: ${signal}`);
+    try {
+      scheduler.stop();
+      bot.stop(signal);
+      await store.close();
+    } catch (error) {
+      console.error('Shutdown error:', error);
+    } finally {
+      server.close(() => process.exit(0));
+      // server.close() uzoq kutib qolsa, majburan chiqish uchun xavfsizlik to'ri
+      setTimeout(() => process.exit(0), 5000).unref();
+    }
   };
 
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
-
-  bot.launch({ dropPendingUpdates: true }).catch((error) => {
-    console.error('Failed to start Telegram polling:', error);
-  });
+  process.once('SIGINT', () => shutdown('SIGINT'));
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 if (require.main === module) {
@@ -71,8 +178,3 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-
-module.exports = {
-  START_TEXT,
-  createApplication,
-};

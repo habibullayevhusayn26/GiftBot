@@ -1,4 +1,9 @@
 node_modules/
 .env
+node_modules/
+npm-debug.log*
+coverage/
+data/
+*.session
 npm-debug.log*
 coverage/
