@@ -35,15 +35,19 @@ function createBot({ store, loginService }) {
       {
         parse_mode: 'HTML',
         ...Markup.keyboard([
-          ['🔐 Akkaunt ulash', '💬 Chatlar'],
-          ['🕒 Jadval', '📰 Hozir post qilish'],
-          ['🚪 Akkauntni uzish'],
+          ['💬 Chatlar', '🕒 Jadval'],
+          ['📰 Hozir post qilish', '🚪 Akkauntni uzish'],
         ]).resize(),
       },
     );
   }
 
   bot.start(async (ctx) => {
+    const user = await store.getUser(ctx.from.id);
+    if (user?.session) {
+      await mainMenu(ctx);
+      return;
+    }
     await ctx.reply(
       '⚽ <b>Futbol post bot</b>\n\nAkkauntni Mini App orqali ulashing:',
       {
@@ -64,6 +68,9 @@ function createBot({ store, loginService }) {
     await store.deleteUser(ctx.from.id);
     if (scheduler) scheduler.remove(ctx.from.id);
     await ctx.reply('Akkaunt sessiyasi o‘chirildi.');
+    await ctx.reply('Akkauntni qayta ulash:', Markup.inlineKeyboard([
+      [Markup.button.webApp('Akkauntni ulash', appUrl)],
+    ]));
   });
 
   bot.hears('🔐 Akkaunt ulash', (ctx) => ctx.reply('/login'));
@@ -126,6 +133,24 @@ function createBot({ store, loginService }) {
       : [...selected, chatId];
     await store.saveUser(ctx.from.id, { selectedChats: next });
     await ctx.answerCbQuery(next.includes(chatId) ? 'Chat tanlandi' : 'Chat olib tashlandi');
+  });
+
+  bot.on('web_app_data', async (ctx) => {
+    try {
+      const raw = ctx.webAppData?.data;
+      const payload = JSON.parse(typeof raw === 'string' ? raw : '{}');
+      if (payload.action !== 'account_linked') return;
+    } catch {
+      return;
+    }
+
+    const user = await store.getUser(ctx.from.id);
+    if (!user?.session) {
+      await ctx.reply('Akkaunt ulanmadi. Iltimos, qayta urinib ko‘ring.');
+      return;
+    }
+    await ctx.reply('✅ Akkaunt muvaffaqiyatli ulandi!');
+    await mainMenu(ctx);
   });
 
   bot.on('text', async (ctx, next) => {

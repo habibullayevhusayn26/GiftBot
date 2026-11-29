@@ -473,7 +473,10 @@
     }
   });
 
-  $('done').addEventListener('click',() => tg?.close());
+  $('done').addEventListener('click',() => {
+    tg?.sendData(JSON.stringify({action:'account_linked'}));
+    tg?.close();
+  });
 })();
 </script>
 </body>
