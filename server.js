@@ -10,6 +10,8 @@ const { createScheduler } = require('./src/scheduler');
 const { TelegramLoginService, validateTelegramInitData } = require('./src/telegram-auth');
 
 async function main() {
+  process.env.APP_URL ||= process.env.RENDER_EXTERNAL_URL || '';
+
   for (const name of ['APP_URL', 'API_TOKEN', 'TELEGRAM_API_ID', 'TELEGRAM_API_HASH', 'MONGODB_URI']) {
     if (!process.env[name]) {
       throw new Error(`${name} is required`);
@@ -147,6 +149,10 @@ async function main() {
   await bot.telegram.setMyCommands([
     { command: 'start', description: 'Bosh menyu' },
     { command: 'login', description: 'Telegram akkauntni ulash' },
+    { command: 'channels', description: 'Kanallarni tanlash' },
+    { command: 'schedule', description: 'Post jadvalini sozlash' },
+    { command: 'post', description: 'Hozir post yuborish' },
+    { command: 'status', description: 'Bot holatini ko‘rish' },
     { command: 'logout', description: 'Akkauntni uzish' },
   ]);
   await bot.launch({ dropPendingUpdates: true });

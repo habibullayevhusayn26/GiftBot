@@ -12,7 +12,8 @@ function createBot({ store, loginService }) {
   const bot = new Telegraf(process.env.API_TOKEN);
   const loginStates = new Map();
   let scheduler = null;
-  const appUrl = `${process.env.APP_URL.replace(/\/+$/, '')}/miniapp`;
+  const publicUrl = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL;
+  const appUrl = `${publicUrl.replace(/\/+$/, '')}/miniapp`;
 
   function setScheduler(value) {
     scheduler = value;
@@ -36,7 +37,8 @@ function createBot({ store, loginService }) {
         parse_mode: 'HTML',
         ...Markup.keyboard([
           ['📢 Kanallar', '🕒 Jadval'],
-          ['📰 Hozir post qilish', '🚪 Akkauntni uzish'],
+          ['📰 Hozir post qilish', '📊 Holat'],
+          ['🚪 Akkauntni uzish'],
         ]).resize(),
       },
     );
@@ -65,13 +67,34 @@ function createBot({ store, loginService }) {
     ]));
   });
   bot.command('logout', async (ctx) => {
+    await ctx.reply(
+      'Akkauntni uzmoqchisiz?',
+      Markup.inlineKeyboard([
+        [Markup.button.callback('Ha, uzish', 'logout_confirm')],
+        [Markup.button.callback('Bekor qilish', 'logout_cancel')],
+      ]),
+    );
+  });
+  bot.action('logout_confirm', async (ctx) => {
     await store.deleteUser(ctx.from.id);
     if (scheduler) scheduler.remove(ctx.from.id);
-    await ctx.reply('Akkaunt sessiyasi o‘chirildi.');
+    await ctx.answerCbQuery('Akkaunt uzildi');
+    await ctx.editMessageText('Akkaunt sessiyasi o‘chirildi.');
     await ctx.reply('Akkauntni qayta ulash:', Markup.inlineKeyboard([
       [Markup.button.webApp('Akkauntni ulash', appUrl)],
     ]));
   });
+  bot.action('logout_cancel', async (ctx) => {
+    await ctx.answerCbQuery('Bekor qilindi');
+    await ctx.editMessageText('Akkaunt ulangan holda qoldi.');
+  });
+  bot.hears('🚪 Akkauntni uzish', (ctx) => ctx.reply(
+    'Akkauntni uzmoqchisiz?',
+    Markup.inlineKeyboard([
+      [Markup.button.callback('Ha, uzish', 'logout_confirm')],
+      [Markup.button.callback('Bekor qilish', 'logout_cancel')],
+    ]),
+  ));
 
   bot.hears('🔐 Akkaunt ulash', (ctx) => ctx.reply('/login'));
   async function showOwnedChannels(ctx, edit = false) {
@@ -141,28 +164,79 @@ function createBot({ store, loginService }) {
 
   bot.hears('📢 Kanallar', (ctx) => showOwnedChannels(ctx));
   bot.command('channels', (ctx) => showOwnedChannels(ctx));
-  bot.hears('🕒 Jadval', (ctx) => ctx.reply(
-    'Cron formatida jadval yuboring:\n\n'
-    + 'Har kuni 09:00 → `0 9 * * *`\n'
-    + 'Har 30 daqiqa → `*/30 * * * *`\n\n'
-    + 'Misol: /schedule 0 9 * * *',
-    { parse_mode: 'Markdown' },
-  ));
-  bot.hears('📰 Hozir post qilish', (ctx) => ctx.reply('/post'));
-  bot.hears('🚪 Akkauntni uzish', (ctx) => ctx.reply('/logout'));
+  async function showSchedule(ctx, edit = false) {
+    const user = await store.getUser(ctx.from.id);
+    const current = user?.schedule || 'Jadval belgilanmagan';
+    const text = `Hozirgi jadval: <b>${current}</b>\n\nVaqt zonasi: Asia/Tashkent`;
+    const keyboard = Markup.inlineKeyboard([
+      [Markup.button.callback('Har kuni 09:00', 'schedule:0 9 * * *')],
+      [Markup.button.callback('Har kuni 12:00', 'schedule:0 12 * * *')],
+      [Markup.button.callback('Har kuni 18:00', 'schedule:0 18 * * *')],
+      [Markup.button.callback('Har 30 daqiqa', 'schedule:*/30 * * * *')],
+      [Markup.button.callback('Jadvalni to‘xtatish', 'schedule:off')],
+    ]);
+    if (edit) return ctx.editMessageText(text, { parse_mode: 'HTML', ...keyboard });
+    await ctx.reply(text, { parse_mode: 'HTML', ...keyboard });
+  }
 
+  bot.hears('🕒 Jadval', (ctx) => showSchedule(ctx));
   bot.command('schedule', async (ctx) => {
     const expression = ctx.message.text.replace(/^\/schedule(?:@\S+)?\s*/, '').trim();
-    if (!isValidCron(expression)) return ctx.reply('Noto‘g‘ri cron. Masalan: /schedule 0 9 * * *');
+    if (!expression) return showSchedule(ctx);
+    if (!isValidCron(expression)) return ctx.reply('Noto‘g‘ri cron. Masalan: 0 9 * * *');
     await store.saveUser(ctx.from.id, { schedule: expression });
     if (scheduler) scheduler.add(ctx.from.id, expression);
-    await ctx.reply(`Jadval saqlandi: ${expression}\nVaqt zonasi: Asia/Tashkent`);
+    await ctx.reply(`✅ Jadval saqlandi: ${expression}\nVaqt zonasi: Asia/Tashkent`);
   });
 
-  bot.command('post', async (ctx) => {
-    if (scheduler) await scheduler.runUser(ctx.from.id);
-    await ctx.reply('Avtomatik post vazifasi ishga tushirildi.');
+  bot.action(/^schedule:(.+)$/, async (ctx) => {
+    const expression = ctx.match[1];
+    if (expression === 'off') {
+      await store.saveUser(ctx.from.id, { schedule: null });
+      if (scheduler) scheduler.remove(ctx.from.id);
+      await ctx.answerCbQuery('Jadval to‘xtatildi');
+      await ctx.editMessageText('Jadval to‘xtatildi.');
+      return;
+    }
+    await store.saveUser(ctx.from.id, { schedule: expression });
+    if (scheduler) scheduler.add(ctx.from.id, expression);
+    await ctx.answerCbQuery('Jadval saqlandi');
+    await ctx.editMessageText(`✅ Jadval saqlandi: ${expression}\nVaqt zonasi: Asia/Tashkent`);
   });
+  bot.command('post', async (ctx) => {
+    if (!scheduler) return ctx.reply('Post tizimi hali tayyor emas.');
+    await ctx.reply('Post vazifasi tekshirilmoqda...');
+    const result = await scheduler.runUser(ctx.from.id);
+    if (!result?.ok) return ctx.reply(`❌ ${result?.reason || 'Post yuborilmadi'}`);
+    await ctx.reply(result.sentCount
+      ? '✅ Yangi post kerakli kanallarga yuborildi.'
+      : `ℹ️ ${result.reason}`);
+  });
+  bot.hears('📰 Hozir post qilish', async (ctx) => {
+    if (!scheduler) return ctx.reply('Post tizimi hali tayyor emas.');
+    await ctx.reply('Post vazifasi tekshirilmoqda...');
+    const result = await scheduler.runUser(ctx.from.id);
+    if (!result?.ok) return ctx.reply(`❌ ${result?.reason || 'Post yuborilmadi'}`);
+    await ctx.reply(result.sentCount
+      ? '✅ Yangi post kerakli kanallarga yuborildi.'
+      : `ℹ️ ${result.reason}`);
+  });
+  async function showStatus(ctx) {
+    const status = await store.getStatus(ctx.from.id);
+    const topicNames = { barcelona: 'FC Barcelona', realmadrid: 'Real Madrid', general: 'Umumiy' };
+    const topics = Object.values(status.topics).map((topic) => topicNames[topic] || 'Umumiy');
+    const uniqueTopics = [...new Set(topics)];
+    await ctx.reply(
+      '<b>Bot holati</b>\n\n'
+      + `Akkaunt: ${status.linked ? '✅ Ulangan' : '❌ Ulashmagan'}\n`
+      + `Kanallar: ${status.channels} ta\n`
+      + `Jadval: ${status.schedule || 'Oʻchiq'}\n`
+      + `Mavzular: ${uniqueTopics.join(', ') || 'Belgilanmagan'}`,
+      { parse_mode: 'HTML' },
+    );
+  }
+  bot.hears('📊 Holat', (ctx) => showStatus(ctx));
+  bot.command('status', (ctx) => showStatus(ctx));
 
   bot.action(/channel:(.+)/, async (ctx) => {
     const chatId = normalizeChatId(ctx.match[1]);

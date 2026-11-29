@@ -39,7 +39,8 @@ class Scheduler {
 
   async runUser(userId) {
     const user = await this.store.getUser(userId);
-    if (!user?.session || !user.selectedChats?.length) return;
+    if (!user?.session) return { ok: false, reason: 'Akkaunt ulanmagan' };
+    if (!user.selectedChats?.length) return { ok: false, reason: 'Hali kanal tanlanmagan' };
 
     const session = user.session;
 
@@ -53,6 +54,7 @@ class Scheduler {
     try {
       await client.connect();
       const articles = await fetchLatest(10);
+      let sentCount = 0;
       for (const article of articles) {
         if (await this.store.wasPublished(userId, article.link)) continue;
 
@@ -85,11 +87,15 @@ class Scheduler {
         }
         if (sent) {
           await this.store.markPublished(userId, article.link);
+          sentCount = 1;
           break;
         }
       }
+      if (!sentCount) return { ok: true, sentCount: 0, reason: 'Yangi mos yangilik topilmadi' };
+      return { ok: true, sentCount };
     } catch (error) {
       console.error(`Scheduled post failed for ${userId}:`, error.message);
+      return { ok: false, reason: error.message };
     } finally {
       await client.disconnect();
     }

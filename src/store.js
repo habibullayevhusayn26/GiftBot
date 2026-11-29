@@ -32,6 +32,16 @@ class MongoStore {
     await this.users().deleteOne({ userId: Number(userId) });
   }
 
+  async getStatus(userId) {
+    const user = await this.getUser(userId);
+    return {
+      linked: Boolean(user?.session),
+      channels: user?.selectedChats?.length || 0,
+      schedule: user?.schedule || null,
+      topics: user?.channelTopics || {},
+    };
+  }
+
   published() {
     return this.db.collection('published');
   }
