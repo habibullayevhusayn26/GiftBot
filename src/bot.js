@@ -169,6 +169,7 @@ function createBot({ store, loginService }) {
     const current = user?.schedule || 'Jadval belgilanmagan';
     const text = `Hozirgi jadval: <b>${current}</b>\n\nVaqt zonasi: Asia/Tashkent`;
     const keyboard = Markup.inlineKeyboard([
+      [Markup.button.callback('Har 1 daqiqa', 'schedule:* * * * *')],
       [Markup.button.callback('Har kuni 09:00', 'schedule:0 9 * * *')],
       [Markup.button.callback('Har kuni 12:00', 'schedule:0 12 * * *')],
       [Markup.button.callback('Har kuni 18:00', 'schedule:0 18 * * *')],
