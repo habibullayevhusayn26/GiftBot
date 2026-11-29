@@ -110,9 +110,16 @@ function createBot({ store, loginService }) {
       }
 
       const selected = user.selectedChats || [];
+      const topics = user.channelTopics || {};
+      const topicNames = {
+        barcelona: 'Barcelona',
+        realmadrid: 'Real Madrid',
+        general: 'Umumiy',
+      };
       const buttons = chats.map((channel) => {
         const checked = selected.includes(channel.id);
-        const title = `${checked ? '✅ ' : '▫️ '}${channel.title}`.slice(0, 64);
+        const topic = topicNames[topics[channel.id]] || 'Umumiy';
+        const title = `${checked ? '✅ ' : '▫️ '}${channel.title}${checked ? ` · ${topic}` : ''}`.slice(0, 64);
         return [Markup.button.callback(title, `channel:${channel.id}`)];
       });
       buttons.push([
