@@ -48,6 +48,18 @@ class MongoStore {
     );
   }
 
+  async setChannelTopic(userId, channelId, topic) {
+    await this.users().updateOne(
+      { userId: Number(userId) },
+      {
+        $set: {
+          [`channelTopics.${channelId}`]: topic,
+          updatedAt: new Date(),
+        },
+      },
+    );
+  }
+
   async close() {
     await this.client.close();
   }

@@ -56,7 +56,16 @@ class Scheduler {
       for (const article of articles) {
         if (await this.store.wasPublished(userId, article.link)) continue;
 
+        let sent = false;
         for (const chatId of user.selectedChats) {
+          const topic = user.channelTopics?.[chatId] || 'general';
+          const title = article.title.toLocaleLowerCase();
+          if (topic === 'barcelona'
+            && !title.includes('barcelona')
+            && !title.includes('barselona')) continue;
+          if (topic === 'realmadrid'
+            && !title.includes('real madrid')
+            && !title.includes('realmadrid')) continue;
           let media = null;
           if (article.image) {
             try {
@@ -72,9 +81,12 @@ class Scheduler {
             file: media || undefined,
             linkPreview: true,
           });
+          sent = true;
         }
-        await this.store.markPublished(userId, article.link);
-        break;
+        if (sent) {
+          await this.store.markPublished(userId, article.link);
+          break;
+        }
       }
     } catch (error) {
       console.error(`Scheduled post failed for ${userId}:`, error.message);

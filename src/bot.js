@@ -35,7 +35,7 @@ function createBot({ store, loginService }) {
       {
         parse_mode: 'HTML',
         ...Markup.keyboard([
-          ['💬 Chatlar', '🕒 Jadval'],
+          ['📢 Kanallar', '🕒 Jadval'],
           ['📰 Hozir post qilish', '🚪 Akkauntni uzish'],
         ]).resize(),
       },
@@ -74,7 +74,7 @@ function createBot({ store, loginService }) {
   });
 
   bot.hears('🔐 Akkaunt ulash', (ctx) => ctx.reply('/login'));
-  bot.hears('💬 Chatlar', async (ctx) => {
+  async function showOwnedChannels(ctx, edit = false) {
     const user = await store.getUser(ctx.from.id);
     if (!user?.session) return ctx.reply('Avval /login buyrug‘i bilan akkauntni ulang.');
 
@@ -84,22 +84,56 @@ function createBot({ store, loginService }) {
       client = await createClient(session);
       const dialogs = await client.getDialogs({ limit: 100 });
       const chats = dialogs
-        .filter((dialog) => Boolean(dialog.entity?.id) && (dialog.isGroup || dialog.isChannel))
-        .slice(0, 20);
+        .filter((dialog) => {
+          const entity = dialog.entity;
+          if (!entity?.id || !entity.broadcast) return false;
+          const canPost = entity.creator === true
+            || entity.adminRights?.postMessages === true;
+          return !entity.left && canPost;
+        })
+        .map((dialog) => {
+          const entity = dialog.entity;
+          return {
+            id: entity.username
+              ? `@${entity.username}`
+              : `-100${String(entity.id).replace(/^-100/, '')}`,
+            title: dialog.title || entity.title || 'Nomsiz kanal',
+          };
+        })
+        .filter((channel, index, list) => list.findIndex((item) => item.id === channel.id) === index)
+        .slice(0, 30);
 
-      if (!chats.length) return ctx.reply('Hech qanday guruh yoki kanal topilmadi.');
+      if (!chats.length) {
+        const text = 'Sizda post yuborish huquqi bor kanal topilmadi.\n\nAvval kanalga administrator sifatida qo‘shiling.';
+        if (edit) return ctx.editMessageText(text);
+        return ctx.reply(text);
+      }
 
-      const buttons = chats.map((dialog) => {
-        const title = (dialog.title || dialog.name || 'Chat').slice(0, 42);
-        return [Markup.button.callback(title, `chat:${String(dialog.entity.id)}`)];
+      const selected = user.selectedChats || [];
+      const buttons = chats.map((channel) => {
+        const checked = selected.includes(channel.id);
+        const title = `${checked ? '✅ ' : '▫️ '}${channel.title}`.slice(0, 64);
+        return [Markup.button.callback(title, `channel:${channel.id}`)];
       });
-      await ctx.reply('Post yuboriladigan chatni tanlang:', Markup.inlineKeyboard(buttons));
+      buttons.push([
+        Markup.button.callback('Yangilash', 'channels_refresh'),
+        Markup.button.callback('Tayyor', 'channels_done'),
+      ]);
+      const text = 'Post yuboriladigan kanallaringizni tanlang:\n\n✅ — tanlangan';
+      if (edit) {
+        await ctx.editMessageText(text, Markup.inlineKeyboard(buttons));
+      } else {
+        await ctx.reply(text, Markup.inlineKeyboard(buttons));
+      }
     } catch (error) {
-      await ctx.reply(`Chatlar olinmadi: ${error.message}`);
+      await ctx.reply(`Kanallar olinmadi: ${error.message}`);
     } finally {
       if (client) await client.disconnect();
     }
-  });
+  }
+
+  bot.hears('📢 Kanallar', (ctx) => showOwnedChannels(ctx));
+  bot.command('channels', (ctx) => showOwnedChannels(ctx));
   bot.hears('🕒 Jadval', (ctx) => ctx.reply(
     'Cron formatida jadval yuboring:\n\n'
     + 'Har kuni 09:00 → `0 9 * * *`\n'
@@ -123,16 +157,56 @@ function createBot({ store, loginService }) {
     await ctx.reply('Avtomatik post vazifasi ishga tushirildi.');
   });
 
-  bot.action(/chat:(.+)/, async (ctx) => {
+  bot.action(/channel:(.+)/, async (ctx) => {
     const chatId = normalizeChatId(ctx.match[1]);
-    if (!chatId) return ctx.answerCbQuery('Noto‘g‘ri chat');
+    if (!chatId) return ctx.answerCbQuery('Noto‘g‘ri kanal');
     const user = await store.getUser(ctx.from.id);
     const selected = user?.selectedChats || [];
     const next = selected.includes(chatId)
       ? selected.filter((id) => id !== chatId)
       : [...selected, chatId];
     await store.saveUser(ctx.from.id, { selectedChats: next });
-    await ctx.answerCbQuery(next.includes(chatId) ? 'Chat tanlandi' : 'Chat olib tashlandi');
+    await ctx.answerCbQuery(next.includes(chatId) ? 'Kanal tanlandi' : 'Kanal olib tashlandi');
+    if (next.includes(chatId)) {
+      await ctx.reply(
+        'Bu kanalga qaysi mavzudagi xabarlar yuborilsin?',
+        Markup.inlineKeyboard([
+          [Markup.button.callback('FC Barcelona', `topic:barcelona:${chatId}`)],
+          [Markup.button.callback('Real Madrid', `topic:realmadrid:${chatId}`)],
+          [Markup.button.callback('Umumiy', `topic:general:${chatId}`)],
+        ]),
+      );
+    }
+    await showOwnedChannels(ctx, true);
+  });
+
+  bot.action(/topic:(barcelona|realmadrid|general):(.+)/, async (ctx) => {
+    const [, topic, chatId] = ctx.match;
+    if (!normalizeChatId(chatId)) return ctx.answerCbQuery('Noto‘g‘ri kanal');
+    await store.setChannelTopic(ctx.from.id, chatId, topic);
+    const names = {
+      barcelona: 'FC Barcelona',
+      realmadrid: 'Real Madrid',
+      general: 'Umumiy',
+    };
+    await ctx.answerCbQuery(`${names[topic]} tanlandi`);
+    await ctx.editMessageText(`✅ Kanal mavzusi saqlandi: ${names[topic]}`);
+  });
+
+  bot.action('channels_refresh', async (ctx) => {
+    await ctx.answerCbQuery('Yangilanmoqda');
+    await showOwnedChannels(ctx, true);
+  });
+
+  bot.action('channels_done', async (ctx) => {
+    const user = await store.getUser(ctx.from.id);
+    const count = user?.selectedChats?.length || 0;
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(
+      count
+        ? `✅ ${count} ta kanal tanlandi.`
+        : 'Hali kanal tanlanmagan.',
+    );
   });
 
   bot.on('web_app_data', async (ctx) => {
